@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Code 128 Scanner</title>
+<title>Code 128 + QR Scanner</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#182230;background:#f4f6f9}
@@ -11,11 +11,11 @@
 </style>
 </head>
 <body><main>
-<h1>Code 128 Scanner</h1>
+<h1>Code 128 + QR Scanner</h1>
 <div class="sub">Cloudflare Pages · Google Sheets</div>
 <section class="card"><h2>自动连续扫描</h2><div id="reader"></div>
 <div class="actions"><button id="startBtn" class="primary" type="button">开始扫描</button><button id="stopBtn" class="secondary" type="button" disabled>停止扫描</button></div>
-<p class="hint">尽量保持条形码横向、完整进入宽扫描框；手机先从 15–25 厘米处尝试。</p></section>
+<p class="hint">支持 Code 128 条形码与 QR 二维码自动识别。将完整码图放入扫描框，尽量保持清晰。</p></section>
 <section class="card"><h2>摄像头控制</h2>
 <div id="zoomSection" class="hidden"><div class="controls"><label for="zoomSlider">变焦</label><strong id="zoomValue">1.0×</strong></div><input type="range" id="zoomSlider" min="1" max="2" step="0.1" value="1"></div>
 <div id="zoomUnavailable" class="muted">启动摄像头后检测变焦支持情况</div>
@@ -23,7 +23,7 @@
 <div class="controls" style="margin-top:15px"><label for="fpsSelect">识别频率</label><select id="fpsSelect" aria-label="识别频率"><option value="10">10 FPS</option><option value="15" selected>15 FPS（推荐）</option><option value="20">20 FPS</option></select></div><p class="hint">更改识别频率后，停止并重新启动扫描才会生效。</p>
 </section>
 <section class="card"><h2>扫描状态</h2><div id="status" role="status" aria-live="polite">准备就绪</div><button id="soundBtn" type="button" class="secondary" style="margin-top:12px">测试提示音</button></section>
-<section class="card"><h2>手动输入</h2><input id="manual" type="text" autocomplete="off" placeholder="输入 Code 128 条形码"><button id="saveBtn" class="primary" type="button" style="width:100%;margin-top:10px">保存条形码</button></section>
+<section class="card"><h2>手动输入</h2><input id="manual" type="text" autocomplete="off" placeholder="输入条形码或二维码内容"><button id="saveBtn" class="primary" type="button" style="width:100%;margin-top:10px">保存条形码</button></section>
 <section class="card"><h2>最近扫描</h2><p class="muted">仅显示当前页面会话中成功保存的记录</p><div id="history"></div></section>
 </main>
 <script>
@@ -41,12 +41,12 @@ function resetControls(){$('zoomSection').classList.add('hidden');$('zoomUnavail
 async function setupControls(){resetControls();track=cameraTrack();if(!track){$('zoomUnavailable').textContent='无法读取摄像头控制能力';return;}const caps=track.getCapabilities?.()||{};const settings=track.getSettings?.()||{};
 if(caps.zoom&&Number.isFinite(caps.zoom.min)&&Number.isFinite(caps.zoom.max)){const z=$('zoomSlider');z.min=caps.zoom.min;z.max=caps.zoom.max;z.step=caps.zoom.step||0.1;const target=Math.min(caps.zoom.max,Math.max(caps.zoom.min,1));z.value=target;try{await track.applyConstraints({advanced:[{zoom:target}]});}catch(e){console.warn('Default zoom unavailable',e);}const actual=track.getSettings?.().zoom??target;z.value=actual;$('zoomValue').textContent=Number(actual).toFixed(1)+'×';$('zoomSection').classList.remove('hidden');$('zoomUnavailable').classList.add('hidden');}else{$('zoomUnavailable').textContent='当前浏览器不提供网页变焦控制';}
 if(caps.torch===true){$('torchBtn').disabled=false;}else{$('torchBtn').textContent='当前设备不支持网页手电筒';}}
-async function startScan(){if(running||starting||stopping)return;initAudio();if(!window.Html5Qrcode){status('扫码库未加载，请检查网络连接','error');return;}starting=true;updateButtons();status('正在启动摄像头…');try{scanner=new Html5Qrcode('reader',{formatsToSupport:[Html5QrcodeSupportedFormats.CODE_128],verbose:false});const fps=Number($('fpsSelect').value)||15;
-await scanner.start({facingMode:'environment'},{fps,qrbox:(w,h)=>({width:Math.min(w,Math.max(100,Math.floor(w*0.95))),height:Math.min(h,Math.max(60,Math.min(175,Math.floor(h*0.52))))}),disableFlip:true,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}},onDetected,()=>{});
-running=true;status('扫描中：请将完整的 Code 128 条形码对准扫描框');await setupControls();}catch(e){console.error('Camera start failed',e);status('摄像头启动失败：'+(e?.message||String(e)),'error');try{scanner?.clear();}catch(_){}scanner=null;running=false;resetControls();}finally{starting=false;updateButtons();}}
+async function startScan(){if(running||starting||stopping)return;initAudio();if(!window.Html5Qrcode){status('扫码库未加载，请检查网络连接','error');return;}starting=true;updateButtons();status('正在启动摄像头…');try{scanner=new Html5Qrcode('reader',{formatsToSupport:[Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.QR_CODE],verbose:false});const fps=Number($('fpsSelect').value)||15;
+await scanner.start({facingMode:'environment'},{fps,qrbox:(w,h)=>({width:Math.min(w,Math.max(100,Math.floor(w*0.95))),height:Math.min(h,Math.max(60,Math.min(300,Math.floor(h*0.78))))}),disableFlip:true,videoConstraints:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}},onDetected,()=>{});
+running=true;status('扫描中：支持 Code 128 条形码和 QR 二维码');await setupControls();}catch(e){console.error('Camera start failed',e);status('摄像头启动失败：'+(e?.message||String(e)),'error');try{scanner?.clear();}catch(_){}scanner=null;running=false;resetControls();}finally{starting=false;updateButtons();}}
 async function stopScan(){if(!scanner||starting||stopping)return;stopping=true;updateButtons();try{if(running)await scanner.stop();scanner.clear();}catch(e){console.error('Camera stop failed',e);}finally{scanner=null;running=false;stopping=false;resetControls();status('扫描已停止');updateButtons();}}
 function onDetected(code){if(busy)return;const now=Date.now();if(code===lastCode&&now-lastSavedAt<3000)return;void saveCode(code);}
-async function saveCode(raw){const code=String(raw??'').trim();if(!code){status('条形码不能为空','error');return;}if(code.length>200){status('条形码过长','error');return;}if(busy)return;initAudio();busy=true;updateButtons();status('正在保存：'+code);try{const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({barcode:code})});let data;try{data=await res.json();}catch(_){throw new Error('服务器未返回有效 JSON');}if(!res.ok||!data.success)throw new Error(data.error||'保存失败');lastCode=code;lastSavedAt=Date.now();status('✓ 已保存：'+code,'success');beep();navigator.vibrate?.(100);addHistory(code);$('manual').value='';}catch(e){console.error('Save failed',e);status('保存失败：'+(e?.message||String(e))+'。如发生网络超时，请先检查表格再重试。','error');}finally{busy=false;updateButtons();}}
+async function saveCode(raw){const code=String(raw??'').trim();if(!code){status('扫码内容不能为空','error');return;}if(code.length>200){status('扫码内容过长','error');return;}if(busy)return;initAudio();busy=true;updateButtons();status('正在保存：'+code);try{const res=await fetch('/api/scan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({barcode:code})});let data;try{data=await res.json();}catch(_){throw new Error('服务器未返回有效 JSON');}if(!res.ok||!data.success)throw new Error(data.error||'保存失败');lastCode=code;lastSavedAt=Date.now();status('✓ 已保存：'+code,'success');beep();navigator.vibrate?.(100);addHistory(code);$('manual').value='';}catch(e){console.error('Save failed',e);status('保存失败：'+(e?.message||String(e))+'。如发生网络超时，请先检查表格再重试。','error');}finally{busy=false;updateButtons();}}
 function addHistory(code){history.unshift({code,time:new Date().toLocaleTimeString()});history=history.slice(0,20);const root=$('history');root.replaceChildren();for(const item of history){const div=document.createElement('div');div.textContent=item.time+' — '+item.code;root.appendChild(div);}}
 $('zoomSlider').addEventListener('input',async e=>{if(!track)return;const target=Number(e.target.value);try{await track.applyConstraints({advanced:[{zoom:target}]});const actual=track.getSettings?.().zoom??target;$('zoomValue').textContent=Number(actual).toFixed(1)+'×';}catch(err){console.warn('Zoom failed',err);status('当前摄像头无法调整到该倍率','error');}});
 $('torchBtn').addEventListener('click',async()=>{if(!track)return;try{const next=!torchOn;await track.applyConstraints({advanced:[{torch:next}]});torchOn=next;$('torchBtn').textContent=next?'关闭手电筒':'打开手电筒';}catch(e){console.warn('Torch failed',e);status('手电筒切换失败','error');}});
