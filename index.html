@@ -3,165 +3,628 @@
 <html lang="zh">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport"
+      content="width=device-width,initial-scale=1">
 <title>Code 128 Scanner</title>
+
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
 <style>
-*{box-sizing:border-box}
-body{font-family:Arial,sans-serif;background:#f4f6fa;margin:0;padding:18px;color:#202938}
-main{max-width:500px;margin:auto}
-h2{text-align:center}
-.card{background:white;padding:18px;border-radius:14px;margin:14px 0;box-shadow:0 2px 8px #0001}
-#reader{width:100%;overflow:hidden}
-button{border:0;border-radius:9px;padding:13px 16px;font-size:15px;cursor:pointer}
-.primary{background:#2563eb;color:white}
-.secondary{background:#e5e7eb}
-.buttons{display:flex;gap:10px;margin-top:12px}
-.buttons button{flex:1}
-button:disabled{opacity:.5}
-input{width:100%;padding:13px;border:1px solid #ddd;border-radius:9px;font-size:16px}
-#status{padding:14px;background:#f3f4f6;border-radius:9px;overflow-wrap:anywhere}
-#history div{padding:9px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}
-small{color:#667085}
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f6fa;
+  color: #202938;
+  margin: 0;
+  padding: 16px;
+}
+
+main {
+  max-width: 540px;
+  margin: auto;
+}
+
+h2 {
+  text-align: center;
+  margin: 10px 0 6px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #667085;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+.card {
+  background: white;
+  padding: 18px;
+  border-radius: 14px;
+  margin: 14px 0;
+  box-shadow: 0 2px 8px #0001;
+}
+
+#reader {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #111;
+}
+
+#reader video {
+  width: 100% !important;
+  object-fit: contain;
+}
+
+button {
+  border: 0;
+  border-radius: 9px;
+  padding: 13px 16px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.primary {
+  background: #2563eb;
+  color: white;
+}
+
+.secondary {
+  background: #e5e7eb;
+  color: #202938;
+}
+
+.buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.buttons button {
+  flex: 1;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #ddd;
+  border-radius: 9px;
+  font-size: 16px;
+}
+
+input[type="range"] {
+  width: 100%;
+  margin: 14px 0;
+}
+
+#status {
+  padding: 14px;
+  background: #f3f4f6;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.success {
+  background: #dcfce7 !important;
+  color: #166534;
+}
+
+.error {
+  background: #fee2e2 !important;
+  color: #991b1b;
+}
+
+#history div {
+  padding: 10px 0;
+  border-bottom: 1px solid #eee;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+small {
+  color: #667085;
+}
+
+.control-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.hidden {
+  display: none;
+}
 </style>
 </head>
+
 <body>
 <main>
-<h2>Code 128 Scanner</h2>
 
+<h2>Code 128 Scanner</h2>
+<div class="subtitle">
+  Google Sheets + Cloudflare Pages
+</div>
+
+<!-- 扫码区域 -->
 <div class="card">
+  <h3>扫描条形码</h3>
+
   <div id="reader"></div>
+
   <div class="buttons">
-    <button class="primary" onclick="startScan()">开始扫描</button>
-    <button class="secondary" onclick="stopScan()">停止扫描</button>
+    <button id="startBtn"
+            class="primary"
+            onclick="startScan()">
+      开始扫描
+    </button>
+
+    <button id="stopBtn"
+            class="secondary"
+            onclick="stopScan()">
+      停止扫描
+    </button>
   </div>
 </div>
 
+<!-- 摄像头控制 -->
+<div class="card">
+  <h3>摄像头控制</h3>
+
+  <div id="zoomSection" class="hidden">
+    <div class="control-row">
+      <span>摄像头变焦</span>
+      <strong id="zoomValue">1.0×</strong>
+    </div>
+
+    <input id="zoomSlider"
+           type="range"
+           min="1"
+           max="5"
+           step="0.1"
+           value="1"
+           oninput="changeZoom(this.value)">
+  </div>
+
+  <div id="zoomUnavailable">
+    <small>启动摄像头后检测变焦支持情况</small>
+  </div>
+
+  <button id="torchBtn"
+          class="secondary"
+          style="width:100%;margin-top:12px"
+          onclick="toggleTorch()"
+          disabled>
+    打开手电筒
+  </button>
+</div>
+
+<!-- 状态 -->
 <div class="card">
   <h3>扫描状态</h3>
   <div id="status">准备就绪</div>
 </div>
 
+<!-- 手动输入 -->
 <div class="card">
-  <h3>手动输入</h3>
-  <input id="manual" placeholder="输入条形码">
-  <button class="primary" style="width:100%;margin-top:10px"
-    onclick="saveManual()">保存</button>
+  <h3>手动输入条形码</h3>
+
+  <input id="manual"
+         type="text"
+         placeholder="输入 Code 128 条形码"
+         autocomplete="off">
+
+  <button class="primary"
+          style="width:100%;margin-top:10px"
+          onclick="saveManual()">
+    保存
+  </button>
 </div>
 
+<!-- 扫描历史 -->
 <div class="card">
   <h3>最近扫描</h3>
   <small>仅显示当前页面会话的记录</small>
   <div id="history"></div>
 </div>
+
 </main>
 
 <script>
 let scanner = null;
 let running = false;
+let starting = false;
 let busy = false;
+
 let lastCode = '';
 let lastSaved = 0;
 
-const statusEl = document.getElementById('status');
+let cameraTrack = null;
+let torchEnabled = false;
 
-function status(text) {
-  statusEl.textContent = text;
+let historyList = [];
+
+const statusEl = document.getElementById('status');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const torchBtn = document.getElementById('torchBtn');
+
+function setStatus(message, type = '') {
+  statusEl.textContent = message;
+  statusEl.className = type;
 }
 
+function updateButtons() {
+  startBtn.disabled = running || starting;
+  stopBtn.disabled = !running;
+}
+
+function getCameraTrack() {
+  const video = document.querySelector('#reader video');
+
+  if (!video || !video.srcObject) {
+    return null;
+  }
+
+  const tracks = video.srcObject.getVideoTracks();
+  return tracks.length ? tracks[0] : null;
+}
+
+// 启动摄像头
 async function startScan() {
-  if (scanner) return;
+  if (running || starting) return;
 
   if (!window.Html5Qrcode) {
-    status('扫码组件加载失败，请检查网络');
+    setStatus('扫码组件加载失败，请检查网络连接', 'error');
     return;
   }
 
-  scanner = new Html5Qrcode('reader', {
-    formatsToSupport: [
-      Html5QrcodeSupportedFormats.CODE_128
-    ]
-  });
+  starting = true;
+  updateButtons();
+
+  setStatus('正在启动高清摄像头...');
 
   try {
+    scanner = new Html5Qrcode('reader', {
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.CODE_128
+      ],
+      verbose: false
+    });
+
     await scanner.start(
       { facingMode: 'environment' },
       {
-        fps: 10,
-        qrbox: { width: 250, height: 120 }
+        fps: 15,
+
+        qrbox: function(viewWidth, viewHeight) {
+          return {
+            width: Math.max(
+              100,
+              Math.floor(viewWidth * 0.9)
+            ),
+            height: Math.max(
+              60,
+              Math.min(
+                150,
+                Math.floor(viewHeight * 0.45)
+              )
+            )
+          };
+        },
+
+        aspectRatio: 1.777778,
+
+        disableFlip: true,
+
+        videoConstraints: {
+          facingMode: 'environment',
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
       },
       onDetected,
       () => {}
     );
+
     running = true;
-    status('正在扫描 Code 128...');
-  } catch (err) {
-    status('摄像头启动失败：' + err);
-    try { scanner.clear(); } catch(e) {}
+    cameraTrack = getCameraTrack();
+
+    setStatus(
+      '摄像头已启动，请将 Code 128 条形码放入扫描框'
+    );
+
+    await setupCameraControls();
+
+  } catch (error) {
+    console.error('Camera error:', error);
+
+    setStatus(
+      '摄像头启动失败：' + error,
+      'error'
+    );
+
+    try {
+      if (scanner) scanner.clear();
+    } catch(e) {}
+
     scanner = null;
+    running = false;
+    cameraTrack = null;
+
+  } finally {
+    starting = false;
+    updateButtons();
   }
 }
 
+// 摄像头变焦和手电筒检测
+async function setupCameraControls() {
+  cameraTrack = getCameraTrack();
+
+  const zoomSection =
+    document.getElementById('zoomSection');
+
+  const zoomUnavailable =
+    document.getElementById('zoomUnavailable');
+
+  zoomSection.classList.add('hidden');
+  zoomUnavailable.classList.remove('hidden');
+
+  torchBtn.disabled = true;
+  torchEnabled = false;
+  torchBtn.textContent = '打开手电筒';
+
+  if (!cameraTrack) {
+    zoomUnavailable.textContent =
+      '无法读取摄像头控制能力';
+    return;
+  }
+
+  const capabilities =
+    cameraTrack.getCapabilities
+      ? cameraTrack.getCapabilities()
+      : {};
+
+  const settings =
+    cameraTrack.getSettings
+      ? cameraTrack.getSettings()
+      : {};
+
+  // Zoom
+  if (capabilities.zoom) {
+    const zoom = capabilities.zoom;
+    const slider =
+      document.getElementById('zoomSlider');
+
+    slider.min = zoom.min;
+    slider.max = zoom.max;
+    slider.step = zoom.step || 0.1;
+    slider.value = settings.zoom || zoom.min;
+
+    document.getElementById('zoomValue')
+      .textContent =
+      Number(slider.value).toFixed(1) + '×';
+
+    zoomSection.classList.remove('hidden');
+    zoomUnavailable.classList.add('hidden');
+
+  } else {
+    zoomUnavailable.textContent =
+      '当前浏览器或摄像头不支持网页变焦';
+  }
+
+  // Torch
+  if (capabilities.torch) {
+    torchBtn.disabled = false;
+  } else {
+    torchBtn.textContent =
+      '当前设备不支持网页手电筒';
+  }
+}
+
+// 调整变焦
+async function changeZoom(value) {
+  if (!cameraTrack) return;
+
+  try {
+    await cameraTrack.applyConstraints({
+      advanced: [{
+        zoom: Number(value)
+      }]
+    });
+
+    document.getElementById('zoomValue')
+      .textContent =
+      Number(value).toFixed(1) + '×';
+
+  } catch(error) {
+    console.error('Zoom error:', error);
+    setStatus('变焦调整失败：' + error.message, 'error');
+  }
+}
+
+// 手电筒
+async function toggleTorch() {
+  if (!cameraTrack) return;
+
+  try {
+    const nextState = !torchEnabled;
+
+    await cameraTrack.applyConstraints({
+      advanced: [{
+        torch: nextState
+      }]
+    });
+
+    torchEnabled = nextState;
+
+    torchBtn.textContent = torchEnabled
+      ? '关闭手电筒'
+      : '打开手电筒';
+
+  } catch(error) {
+    console.error('Torch error:', error);
+    setStatus('手电筒操作失败', 'error');
+  }
+}
+
+// 扫描识别成功
 function onDetected(code) {
   if (busy) return;
-  if (code === lastCode &&
-      Date.now() - lastSaved < 3000) return;
+
+  const now = Date.now();
+
+  if (
+    code === lastCode &&
+    now - lastSaved < 3000
+  ) {
+    return;
+  }
+
   saveCode(code);
 }
 
+// 保存条形码到 Google Sheets
 async function saveCode(code) {
   code = String(code || '').trim();
-  if (!code || busy) return;
+
+  if (!code) {
+    setStatus('条形码不能为空', 'error');
+    return;
+  }
+
+  if (busy) return;
 
   busy = true;
-  status('正在保存：' + code);
+  setStatus('正在保存：' + code);
 
   try {
     const response = await fetch('/api/scan', {
       method: 'POST',
-      headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({barcode:code})
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        barcode: code
+      })
     });
 
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-      throw new Error(result.error || '保存失败');
+      throw new Error(
+        result.error || '保存失败'
+      );
     }
 
     lastCode = code;
     lastSaved = Date.now();
-    status('✓ 保存成功：' + code);
 
-    const div = document.createElement('div');
-    div.textContent = new Date().toLocaleTimeString()
-      + ' — ' + code;
-    document.getElementById('history').prepend(div);
+    setStatus(
+      '✓ 保存成功：' + code,
+      'success'
+    );
+
+    addHistory(code);
 
     document.getElementById('manual').value = '';
-    if (navigator.vibrate) navigator.vibrate(100);
 
-  } catch(err) {
-    status('保存失败：' + err.message);
+    if (navigator.vibrate) {
+      navigator.vibrate(100);
+    }
+
+  } catch(error) {
+    console.error('Save error:', error);
+
+    setStatus(
+      '保存失败：' + error.message,
+      'error'
+    );
+
   } finally {
     busy = false;
   }
 }
 
+// 手动输入
 function saveManual() {
-  saveCode(document.getElementById('manual').value);
+  const code =
+    document.getElementById('manual').value;
+
+  saveCode(code);
 }
 
+// 停止摄像头
 async function stopScan() {
-  if (!scanner) return;
+  if (!scanner || starting) return;
+
   try {
-    if (running) await scanner.stop();
+    if (running) {
+      await scanner.stop();
+    }
+
     scanner.clear();
-  } catch(e) {}
+
+  } catch(error) {
+    console.error('Stop error:', error);
+  }
+
   scanner = null;
   running = false;
-  status('扫描已停止');
+  cameraTrack = null;
+  torchEnabled = false;
+
+  document.getElementById('zoomSection')
+    .classList.add('hidden');
+
+  document.getElementById('zoomUnavailable')
+    .classList.remove('hidden');
+
+  document.getElementById('zoomUnavailable')
+    .textContent = '启动摄像头后检测变焦支持情况';
+
+  torchBtn.disabled = true;
+  torchBtn.textContent = '打开手电筒';
+
+  updateButtons();
+  setStatus('摄像头已停止');
 }
+
+// 本次扫描历史
+function addHistory(code) {
+  historyList.unshift({
+    code: code,
+    time: new Date().toLocaleTimeString()
+  });
+
+  historyList = historyList.slice(0, 20);
+
+  const container =
+    document.getElementById('history');
+
+  container.replaceChildren();
+
+  historyList.forEach(function(item) {
+    const div = document.createElement('div');
+    div.textContent =
+      item.time + ' — ' + item.code;
+
+    container.appendChild(div);
+  });
+}
+
+updateButtons();
 </script>
+
 </body>
 </html>
